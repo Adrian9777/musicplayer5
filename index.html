@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>My Techno Music by Adrian Scheele</title>
+  <link rel="stylesheet" href="styles/style.css">
+</head>
+<body>
+
+<div class="player" role="application" aria-label="Music Player">
+  <header class="header" aria-label="Header">
+    <div class="headerRow">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 12h2"></path>
+            <path d="M8 8v8"></path>
+            <path d="M12 6v12"></path>
+            <path d="M16 9v6"></path>
+            <path d="M20 12h0"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="headline">My Techno Music</h1>
+          <p class="subline">Pure Techno. No Compromise</p>
+        </div>
+      </div>
+
+      <div class="chips" aria-label="Shortcuts">
+        <span id="cloudState" class="chip">Cloud: connecting…</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="content">
+    <div class="layout">
+
+      <section class="main">
+        <div class="coverWrap" aria-label="Cover">
+          <img id="cover" class="cover" alt="Song cover" src="" />
+        </div>
+
+        <div class="meta">
+          <div style="min-width:0">
+            <div id="title" class="title">–</div>
+            <div id="artist" class="artist">–</div>
+          </div>
+          <div id="status" class="badge">Ready</div>
+        </div>
+
+        <div class="controls" aria-label="Controls">
+          <button id="prevBtn" class="cbtn small" type="button" aria-label="Previous">
+            <svg class="svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 7v10"></path>
+              <path d="M19 7l-9 5 9 5z"></path>
+            </svg>
+          </button>
+
+          <button id="playBtn" class="cbtn play" type="button" aria-label="Play/Pause">
+            <svg id="playSvg" class="svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 7l10 5-10 5z"></path>
+            </svg>
+            <svg id="pauseSvg" class="svg" viewBox="0 0 24 24" aria-hidden="true" style="display:none">
+              <path d="M8 7v10"></path>
+              <path d="M16 7v10"></path>
+            </svg>
+            <span id="playText" class="playText">Play</span>
+          </button>
+
+          <button id="nextBtn" class="cbtn small" type="button" aria-label="Next">
+            <svg class="svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M18 7v10"></path>
+              <path d="M5 7l9 5-9 5z"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="timeline" aria-label="Timeline">
+          <input id="seek" type="range" min="0" max="1000" value="0" />
+          <div class="timeRow">
+            <span id="curTime">0:00</span>
+            <span id="durTime">0:00</span>
+          </div>
+
+          <div class="volRow">
+            <span class="volLabel">Volume</span>
+            <input id="volume" type="range" min="0" max="100" value="85" />
+            <span id="volVal" class="badge" style="padding:6px 10px;">85%</span>
+          </div>
+        </div>
+
+        <audio id="audio" preload="metadata"></audio>
+      </section>
+
+      <aside class="sidebar">
+        <div class="listHeader">
+
+          <!-- ✅ NEW: Artist Dropdown -->
+          <select id="artistSelect" class="artistSelect" aria-label="Select artist">
+            <option value="all">All artists</option>
+          </select>
+
+          <input id="search" class="search" type="text" placeholder="Search…" />
+        </div>
+        <ul id="playlist" class="playlist" aria-label="Song list"></ul>
+      </aside>
+
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  // =========================
+  // Firebase Setup
+  // =========================
+  // Replace with your Firebase Web App config:
+  const firebaseConfig = {
+    apiKey: "PASTE_HERE",
+    authDomain: "PASTE_HERE",
+    projectId: "PASTE_HERE",
+    appId: "PASTE_HERE",
+  };
+
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+  import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, increment }
+    from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+  import { getAuth, signInAnonymously, onAuthStateChanged }
+    from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  const cloudState = document.getElementById("cloudState");
+  cloudState.textContent = "Cloud: connecting…";
+
+  // =========================
+  // Tracks (stable unique IDs!)
+  // =========================
+  const tracks = [
+    { id: "song1", title: "System Error",        artist: "Adrian Scheele", src: "songs/System-Error.mp3",        cover: "covers/me.png", duration: "" },
+    { id: "song2", title: "Dreamwave",          artist: "Adrian Scheele", src: "songs/Dreamwave.mp3",           cover: "covers/me.png", duration: "" },
+    { id: "song3", title: "Echoes of Tomorrow", artist: "Adrian Scheele", src: "songs/Echoes-of-Tomorrow.mp3",  cover: "covers/me.png", duration: "" },
+    { id: "song4", title: "Hyper Signal",       artist: "Adrian Scheele", src: "songs/Hyper-Signal.mp3",        cover: "covers/me.png", duration: "" },
+    { id: "song5", title: "Raising Matter",     artist: "Adrian Scheele", src: "songs/Rising-Matter.mp3",       cover: "covers/me.png", duration: "" },
+    { id: "song6", title: "Synthetic Sunrise",  artist: "Adrian Scheele", src: "songs/Synthetic-Sunrise.mp3",   cover: "covers/me.png", duration: "" }
+  ];
+
+  const el = {
+    audio: document.getElementById("audio"),
+    cover: document.getElementById("cover"),
+    title: document.getElementById("title"),
+    artist: document.getElementById("artist"),
+    status: document.getElementById("status"),
+
+    prevBtn: document.getElementById("prevBtn"),
+    playBtn: document.getElementById("playBtn"),
+    nextBtn: document.getElementById("nextBtn"),
+
+    playText: document.getElementById("playText"),
+    playSvg: document.getElementById("playSvg"),
+    pauseSvg: document.getElementById("pauseSvg"),
+
+    seek: document.getElementById("seek"),
+    curTime: document.getElementById("curTime"),
+    durTime: document.getElementById("durTime"),
+
+    volume: document.getElementById("volume"),
+    volVal: document.getElementById("volVal"),
+
+    playlist: document.getElementById("playlist"),
+    search: document.getElementById("search"),
+
+    // ✅ NEW
+    artistSelect: document.getElementById("artistSelect"),
+  };
+
+  let currentIndex = 0;
+  let isSeeking = false;
+  let uid = null;
+
+  // Prevent repeated count attempts during startup
+  const countingInFlight = new Set();
+
+  function formatTime(sec){
+    if (!Number.isFinite(sec) || sec < 0) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2,"0")}`;
+  }
+
+  function setStatus(text){
+    el.status.textContent = text;
+  }
+
+  function setPlayUI(isPlaying){
+    el.playSvg.style.display = isPlaying ? "none" : "block";
+    el.pauseSvg.style.display = isPlaying ? "block" : "none";
+    el.playText.textContent = isPlaying ? "Pause" : "Play";
+    setStatus(isPlaying ? "Playing…" : "Paused");
+  }
+
+  // =========================
+  // Firestore schema
+  // songs/{songId} -> { views: number }
+  // songViews/{songId}/users/{uid} -> marker (one per browser)
+  // =========================
+  async function ensureSongDoc(songId){
+    const ref = doc(db, "songs", songId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()){
+      await setDoc(ref, { views: 0 });
+    }
+    return ref;
+  }
+
+  async function tryCountView(songId){
+    if (!uid) return { counted:false, reason:"no-auth" };
+
+    const userRef = doc(db, "songViews", songId, "users", uid);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()){
+      return { counted:false, reason:"already-counted" };
+    }
+
+    const songRef = await ensureSongDoc(songId);
+    await setDoc(userRef, { countedAt: Date.now() });
+    await updateDoc(songRef, { views: increment(1) });
+    return { counted:true };
+  }
+
+  function bindViewsLive(songId, node){
+    const songRef = doc(db, "songs", songId);
+    return onSnapshot(songRef, (snap) => {
+      const v = snap.exists() ? Number(snap.data().views || 0) : 0;
+      node.textContent = `${v} views`;
+    });
+  }
+
+  // Count ONLY when the song actually starts playing (playing event)
+  async function countCurrentSongIfNeeded(){
+    const songId = tracks[currentIndex]?.id;
+    if (!songId || !uid) return;
+    if (countingInFlight.has(songId)) return;
+
+    countingInFlight.add(songId);
+    try{
+      await tryCountView(songId);
+    } finally {
+      countingInFlight.delete(songId);
+    }
+  }
+
+  // =========================
+  // Playlist rendering (visible immediately)
+  // =========================
+  const unsubscribers = [];
+
+  function cleanupLive(){
+    while (unsubscribers.length) unsubscribers.pop()();
+  }
+
+  // ✅ FIX: highlight by ID (works with filtered lists)
+  function highlightActive(){
+    const activeId = tracks[currentIndex]?.id;
+    [...el.playlist.querySelectorAll(".track")].forEach((node) => {
+      node.classList.toggle("active", node.dataset.id === activeId);
+    });
+  }
+
+  // ✅ FIX: render list with data-id + click loads by ID (works with filtered lists)
+  function renderPlaylist(list){
+    cleanupLive();
+    el.playlist.innerHTML = "";
+
+    for (const t of list){
+      const li = document.createElement("li");
+      li.className = "track";
+      li.dataset.id = t.id;
+
+      li.innerHTML = `
+        <img class="thumb" src="${t.cover}" alt="Cover ${t.title}">
+        <div class="trackMeta">
+          <div class="trackTitle">${t.title}</div>
+          <div class="trackArtist">${t.artist}</div>
+        </div>
+        <div class="trackRight">
+          <span class="pill">${t.duration || "—:—"}</span>
+          <span class="pill views" data-views-for="${t.id}">… views</span>
+        </div>
+      `;
+
+      const viewsNode = li.querySelector(`[data-views-for="${t.id}"]`);
+      unsubscribers.push(bindViewsLive(t.id, viewsNode));
+
+      // Click only starts playback — counting happens on "playing"
+      li.addEventListener("click", () => loadTrackById(t.id, true));
+
+      el.playlist.appendChild(li);
+    }
+
+    highlightActive();
+  }
+
+  // =========================
+  // Player logic
+  // =========================
+  function loadTrack(index, autoplay = false){
+    currentIndex = (index + tracks.length) % tracks.length;
+    const t = tracks[currentIndex];
+
+    el.title.textContent = t.title;
+    el.artist.textContent = t.artist;
+    el.cover.src = t.cover;
+
+    el.audio.src = t.src;
+    el.audio.load();
+
+    setStatus("Loading…");
+    el.seek.value = 0;
+    el.curTime.textContent = "0:00";
+    el.durTime.textContent = "0:00";
+
+    highlightActive();
+
+    if (autoplay) {
+      el.audio.play().catch(() => {
+        setStatus("Tap Play (autoplay blocked)");
+        setPlayUI(false);
+      });
+    } else {
+      setPlayUI(false);
+      setStatus("Ready");
+    }
+  }
+
+  // ✅ NEW: load by ID (used by filtered playlist)
+  function loadTrackById(trackId, autoplay = false){
+    const idx = tracks.findIndex(t => t.id === trackId);
+    if (idx === -1) return;
+    loadTrack(idx, autoplay);
+  }
+
+  function prev(){ loadTrack(currentIndex - 1, true); }
+  function next(){ loadTrack(currentIndex + 1, true); }
+
+  function togglePlay(){
+    if (el.audio.paused) {
+      el.audio.play().then(() => setPlayUI(true)).catch(() => {
+        setStatus("Play not possible (browser policy)");
+        setPlayUI(false);
+      });
+    } else {
+      el.audio.pause();
+      setPlayUI(false);
+    }
+  }
+
+  function updateSeekFromAudio(){
+    if (isSeeking) return;
+    const d = el.audio.duration || 0;
+    const c = el.audio.currentTime || 0;
+
+    el.curTime.textContent = formatTime(c);
+    el.durTime.textContent = formatTime(d);
+
+    if (d > 0) el.seek.value = Math.round((c / d) * 1000);
+    else el.seek.value = 0;
+  }
+
+  function seekTo(value){
+    const d = el.audio.duration || 0;
+    if (d <= 0) return;
+    el.audio.currentTime = (Number(value) / 1000) * d;
+  }
+
+  el.playBtn.addEventListener("click", togglePlay);
+  el.prevBtn.addEventListener("click", prev);
+  el.nextBtn.addEventListener("click", next);
+
+  el.audio.addEventListener("timeupdate", updateSeekFromAudio);
+  el.audio.addEventListener("loadedmetadata", () => {
+    setStatus("Ready");
+    updateSeekFromAudio();
+  });
+  el.audio.addEventListener("play", () => setPlayUI(true));
+  el.audio.addEventListener("pause", () => setPlayUI(false));
+
+  // ✅ Count here: only when it actually starts playing
+  el.audio.addEventListener("playing", () => {
+    setPlayUI(true);
+    countCurrentSongIfNeeded();
+  });
+
+  el.audio.addEventListener("ended", () => {
+    setStatus("Ended – next track");
+    next();
+  });
+
+  el.seek.addEventListener("input", (e) => {
+    isSeeking = true;
+    const d = el.audio.duration || 0;
+    if (d > 0) {
+      const preview = (Number(e.target.value) / 1000) * d;
+      el.curTime.textContent = formatTime(preview);
+    }
+  });
+
+  el.seek.addEventListener("change", (e) => {
+    seekTo(e.target.value);
+    isSeeking = false;
+  });
+
+  el.volume.addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    el.audio.volume = Math.max(0, Math.min(1, v / 100));
+    el.volVal.textContent = `${v}%`;
+  });
+
+  // =========================
+  // ✅ NEW: Artist dropdown + combined filter
+  // =========================
+  function buildArtistDropdown(){
+    const artists = [...new Set(tracks.map(t => t.artist))]
+      .sort((a,b) => a.localeCompare(b));
+    el.artistSelect.innerHTML =
+      `<option value="all">All artists</option>` +
+      artists.map(a => `<option value="${a}">${a}</option>`).join("");
+  }
+
+  function applyFilters(){
+    const q = el.search.value.trim().toLowerCase();
+    const artist = el.artistSelect.value;
+
+    const filtered = tracks.filter(t => {
+      const matchesArtist = (artist === "all") || (t.artist === artist);
+      const matchesSearch = (t.title + " " + t.artist).toLowerCase().includes(q);
+      return matchesArtist && matchesSearch;
+    });
+
+    renderPlaylist(filtered);
+  }
+
+  el.search.addEventListener("input", applyFilters);
+  el.artistSelect.addEventListener("change", applyFilters);
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+
+    if (e.code === "Space") {
+      e.preventDefault();
+      togglePlay();
+    }
+    if (e.code === "ArrowLeft") {
+      el.audio.currentTime = Math.max(0, (el.audio.currentTime || 0) - 5);
+    }
+    if (e.code === "ArrowRight") {
+      const d = el.audio.duration || 0;
+      el.audio.currentTime = Math.min(d, (el.audio.currentTime || 0) + 5);
+    }
+  });
+
+  async function preloadDurations(){
+    for (let i = 0; i < tracks.length; i++){
+      try{
+        const temp = new Audio();
+        temp.src = tracks[i].src;
+        await new Promise((resolve, reject) => {
+          temp.addEventListener("loadedmetadata", resolve, { once:true });
+          temp.addEventListener("error", reject, { once:true });
+        });
+        tracks[i].duration = formatTime(temp.duration);
+      } catch {
+        tracks[i].duration = "—:—";
+      }
+    }
+  }
+
+  // =========================
+  // INIT: show list immediately
+  // =========================
+  el.audio.volume = Number(el.volume.value) / 100;
+  el.volVal.textContent = `${el.volume.value}%`;
+
+  loadTrack(0, false);
+
+  // ✅ Build dropdown + initial render
+  buildArtistDropdown();
+  applyFilters();
+
+  setStatus("Cloud login…");
+  signInAnonymously(auth).catch(() => {
+    cloudState.textContent = "Cloud: error";
+    setStatus("Cloud login failed");
+  });
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) return;
+    uid = user.uid;
+    cloudState.textContent = "Cloud: online";
+    setStatus("Ready");
+
+    await preloadDurations();
+
+    // ✅ Rebuild dropdown + re-apply filters so durations show up
+    buildArtistDropdown();
+    applyFilters();
+  });
+</script>
+
+</body>
+</html>
